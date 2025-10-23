@@ -1,0 +1,146 @@
+import usePagination from "@/Components/usePagination";
+import MainLayout from "@/Layouts/MainLayout";
+import axios from "axios";
+import React, { useEffect, useState } from "react";
+
+export default function Index() {
+    const [histories, setHistories] = useState([]);
+    const [search, setSearch] = useState("");
+    const [type, setType] = useState("");
+    const [dateFrom, setDateFrom] = useState("");
+    const [dateUntil, setDateUntil] = useState("");
+
+    const { page, size, setTotalAndTotalPage, renderPagination } =
+        usePagination({ className: "mt-4" });
+
+    const refresh = () => {
+        let params = {
+            page_size: size,
+            page: page + 1,
+        };
+        if (search.trim() != "") params["search"] = search.trim();
+        if (dateFrom.trim() != "") params["date_from"] = dateFrom.trim();
+        if (dateUntil.trim() != "") params["date_until"] = dateUntil.trim();
+        if (type != "") params["type"] = type;
+        axios
+            .get(route("history.all", params))
+            .then((res) => {
+                const { data, total, per_page } = res.data;
+                setHistories(data);
+                setTotalAndTotalPage(total, per_page);
+            })
+            .catch((e) => {
+                console.log(e);
+            });
+    };
+
+    useEffect(refresh, [dateFrom, dateUntil, type, page, size]);
+
+    const onExport = () => {
+        let params = {
+            page_size: size,
+            page: page + 1,
+        };
+        if (search.trim() != "") params["search"] = search.trim();
+        if (dateFrom.trim() != "") params["date_from"] = dateFrom.trim();
+        if (dateUntil.trim() != "") params["date_until"] = dateUntil.trim();
+
+        document.location.href = route("history.export", params);
+    };
+
+    const onSearchKeyUp = (e) => {
+        if (e.key !== "Enter") return;
+
+        refresh();
+    };
+
+    return (
+        <MainLayout>
+            <div className="p-4">
+                <div className="flex justify-between items-center">
+                    <div className="text-[25px] mb-4">History</div>
+                    <button
+                        onClick={onExport}
+                        className="px-4 h-fit py-1 rounded-md bg-teal-700 text-white hover:bg-teal-600"
+                    >
+                        Export
+                    </button>
+                </div>
+
+                <div className="flex gap-2 flex-wrap">
+                    <input
+                        type="text"
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        onKeyUp={onSearchKeyUp}
+                        placeholder="Search here"
+                        className="flex-1 min-w-[120px] shadow-sm shadow-white/50 bg-[#1c1f22] rounded-md max-w-[500px]"
+                    />
+
+                    <select
+                        value={type}
+                        onChange={(e) => setType(e.target.value)}
+                        className="w-[80px] shadow-sm shadow-white/50 bg-[#1c1f22] rounded-md"
+                    >
+                        <option value="">All</option>
+                        <option value="in">In</option>
+                        <option value="out">Out</option>
+                    </select>
+
+                    <input
+                        type="date"
+                        value={dateFrom}
+                        onChange={(e) => setDateFrom(e.target.value)}
+                        placeholder="Select date from"
+                        className="shadow-sm shadow-white/50 bg-[#1c1f22] rounded-md"
+                    />
+
+                    <input
+                        type="date"
+                        value={dateUntil}
+                        onChange={(e) => setDateUntil(e.target.value)}
+                        placeholder="Select date until"
+                        className="shadow-sm shadow-white/50 bg-[#1c1f22] rounded-md"
+                    />
+                </div>
+                <div className="shadow-lg overflow-auto shadow-white/50 border rounded-lg mt-4 border-[#1c1f22]">
+                    <table className="w-full min-w-[400px]">
+                        <thead className="border-b border-dotted">
+                            <tr>
+                                <th>Vehicle ID</th>
+                                <th>Plate No</th>
+                                <th>Date Scan</th>
+                                <th>Time Scan</th>
+                                <th>Type</th>
+                                <th>Location Code</th>
+                                <th>Location</th>
+                                <th>Station</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            {histories.map((history) => (
+                                <tr key={history.id}>
+                                    <td>{history.truck.vehicle_id}</td>
+                                    <td>{history.truck.plate_no}</td>
+                                    <td>{history.date_scan}</td>
+                                    <td>{history.time_scan}</td>
+                                    {history.type == "in" ? (
+                                        <td className="text-teal-700">IN</td>
+                                    ) : (
+                                        <td className="text-lime-700">OUT</td>
+                                    )}
+                                    <td>{history.location_code}</td>
+                                    <td>{history.location}</td>
+                                    <td>{history.station}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+
+                {renderPagination}
+            </div>
+        </MainLayout>
+    );
+}
