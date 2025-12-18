@@ -20,9 +20,6 @@ return new class extends Migration
             $table->string('agent');
             $table->string('location_code');
             $table->string('location');
-            // $table->foreignId('branch_id')
-            //     ->constrained('branches')
-            //     ->onDelete('CASCADE');
             $table->string('provider');
             $table->timestamps();
         });

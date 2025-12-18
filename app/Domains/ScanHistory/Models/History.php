@@ -7,14 +7,18 @@ use Illuminate\Database\Eloquent\Model;
 
 class History extends Model
 {
-    protected $fillable =[
+    protected $fillable = [
         'truck_id',
         'date_scan',
         'time_scan',
-        'type',
+        'type', //optional
         'location_code',
         'location',
         'station',
+        
+        'out_date_scan',
+        'out_time_scan',
+        'current_station',
     ];
 
     public function truck(){

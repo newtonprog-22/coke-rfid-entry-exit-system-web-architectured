@@ -28,7 +28,7 @@ class UserRequest extends FormRequest
             'email' => 'required|string|lowercase|email|max:255|unique:'.User::class,
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
             'role' => 'required|string',
-            'branch' => 'required|string',
+            'branch' => 'nullable|string',
         ];
     }
 }

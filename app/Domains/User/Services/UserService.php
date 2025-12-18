@@ -3,11 +3,11 @@
 namespace App\Domains\User\Services;
 
 use App\Domains\User\Repositories\UserRepository;
+use Illuminate\Support\Facades\Hash;
 
 class UserService{
     function __construct(private UserRepository $repo)
     {
-        $this->repo = $repo;
     }
 
     function all($req){
@@ -19,6 +19,11 @@ class UserService{
 
     function update($id, $data){
         return $this->repo->update($id, $data);
+    }
+
+    function updatePassword($id, $password){
+        $hashedPassword = Hash::make($password);
+        $this->repo->updatePassword($id, $hashedPassword);
     }
 
     function delete($id){

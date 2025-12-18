@@ -1,8 +1,13 @@
 import { useCallback, useMemo, useState } from "react";
 
-export default function usePagination({ className, onChange }) {
+export default function usePagination({
+    className,
+    onChange,
+    defaultPageSize,
+    pageSizeList,
+}) {
     const [page, setPage] = useState(0);
-    const [size, setSize] = useState(10);
+    const [size, setSize] = useState(defaultPageSize ?? 10);
     const [totalPages, setTotalPages] = useState(0);
     const [totalItems, setTotalItems] = useState(0);
 
@@ -81,7 +86,7 @@ export default function usePagination({ className, onChange }) {
                     value={size}
                     onChange={(e) => onSizeChange(e.target.value)}
                 >
-                    {[5, 10, 50, 100, 500].map((s) => (
+                    {(pageSizeList ?? [5, 10, 50, 100, 500]).map((s) => (
                         <option key={s} value={s}>
                             {s}
                         </option>

@@ -12,12 +12,12 @@ class UserController extends Controller
     function __construct(private UserService $userService)
     {
         abort_if(auth()->user()->role !== 'Admin', 404);
-        
-        $this->userService = $userService;
     }
 
     function index(){
-        return inertia("User/Index");
+        return inertia("User/Index", [
+            'LOCATIONS' => config('locations')
+        ]);
     }
 
     function all(Request $req):Response {
@@ -37,6 +37,14 @@ class UserController extends Controller
             'branch' => 'required|string',
         ]);
         $this->userService->update($id, $validated);
+        return response()->noContent();
+    }
+
+    function updatePassword($id, Request $req):Response {
+        $validated = $req->validate([
+            'password' => ['required', 'confirmed', \Illuminate\Validation\Rules\Password::defaults()],
+        ]);
+        $this->userService->updatePassword($id, $validated['password']);
         return response()->noContent();
     }
 

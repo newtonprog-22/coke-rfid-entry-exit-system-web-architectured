@@ -16,6 +16,14 @@ class RepositoryServiceProvider extends ServiceProvider
             \App\Domains\Truck\RepositoriesImplementations\EloquentTruckRepository::class
         );
         $this->app->bind(
+            \App\Domains\Reader\Repositories\ReaderRepository::class,
+            \App\Domains\Reader\RepositoriesImplementations\EloquentReaderRepository::class
+        );
+        $this->app->bind(
+            \App\Domains\Antenna\Repositories\AntennaRepository::class,
+            \App\Domains\Antenna\RepositoriesImplementations\EloquentAntennaRepository::class
+        );
+        $this->app->bind(
             \App\Domains\ScanHistory\Repositories\HistoryRepository::class,
             \App\Domains\ScanHistory\RepositoriesImplementations\EloquentHistoryRepository::class
         );

@@ -2,10 +2,12 @@
 
 namespace App\Domains\ScanHistory\Services;
 
+use App\Domains\Antenna\Repositories\AntennaRepository;
+use App\Domains\Reader\Repositories\ReaderRepository;
 use App\Domains\ScanHistory\Repositories\HistoryRepository;
 use App\Domains\Truck\Repositories\TruckRepository;
+use App\Infrastracture\ThirdParty\PowerBI\PowerBIService;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Http;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -13,60 +15,48 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class HistoryService {
     function __construct(private HistoryRepository $repo)
     {
-        $this->repo = $repo;
     }
 
-    function storeFromReader($location, $code, $station, $req, TruckRepository $truckRepo)
-    {
-        Cache::put("read:$location-$code-$station", true, now()->addMinutes(1));
+    function storeFromAndroidReader(
+        $location, 
+        $code, 
+        $station, 
+        $type, 
+        $req, 
+        TruckRepository $truckRepo, 
+        HistoryRepository $historyRepository
+    ) : array {
+        Cache::put("read:$location-$code-$station", true, now()->addSeconds(10));
 
         // info($req->all()); return;
 
-        $in  = [];
-        $out = [];
+        $rfids  = [];
+
+        $RFID_START_VALUE = strtolower(env("RFID_START_VALUE", "c0ca"));
+        $READER_SAVE_INTERVAL = (int) env("READER_SAVE_INTERVAL");
 
         foreach ($req as $c) {
-            $rfid = strtolower(trim($c['data']['idHex']));
+            $rfid = strtolower(trim($c));
+
+            if (in_array($rfid, $rfids)) continue;
+            if (!str_starts_with($rfid, $RFID_START_VALUE)) continue;
 
             $cacheKey = "rfid:$rfid";
             if (Cache::has($cacheKey)) continue;
 
-            Cache::put($cacheKey, true, now()->addMinutes((int) env("READER_SAVE_INTERVAL")));
-            
-            if ($c['data']['antenna'] == 1) {
-                $in[] = $rfid;
-            } else {
-                $out[] = $rfid;
-            }
+            Cache::put($cacheKey, true, now()->addMinutes($READER_SAVE_INTERVAL));
+            $rfids[] = $rfid;
         }
+        if (empty($rfids)) return [];
 
         $data = [];
         $dataForPowerBI = [];
+        $responseData = [];
 
-        $this->validateRfidAndAddToInsert($location, $code, $station, $data, $dataForPowerBI, $in, 'in', $truckRepo);
-        $this->validateRfidAndAddToInsert($location, $code, $station, $data, $dataForPowerBI, $out, 'out', $truckRepo);
-
-        if (empty($data)) return;
-
-        Cache::put("saved:$location-$code-$station", true, now()->addMinutes(1));
-        $this->repo->insert($data);
-        $this->sentToPowerBI($dataForPowerBI);
-    }
-
-    private function sentToPowerBI($data)
-    {
-         try{
-             Http::post(env('POWER_BI_POST_URL'), $data);
-         } catch(\Exception $e){
-             info($e->getMessage());
-         }
-    }
-
-    private function validateRfidAndAddToInsert(string $location, string $code, string $station, array &$data, array &$dataForPowerBI, array $rfids, string $type, TruckRepository $truckRepo): void
-    {
-        if (empty($rfids)) return;
-
-        $trucks = $truckRepo->getWhereInRfid($rfids);
+        $trucks = $truckRepo->getWhereInRfidAndDoesntExistsInLast($type, $code, $station, $rfids);
+        // $trucks = $truckRepo->getWhereInRfid($rfids);
+        
+        if ($trucks->isEmpty()) return [];
 
         $loccode = (int) $code;
         $date = date('Y-m-d');
@@ -89,15 +79,309 @@ class HistoryService {
                 "RFID Location Name" =>  $location,
                 "Station" => $station
             ];
-            $data[] = [
-                'location' => $location,
-                'location_code' => $code,
-                'station' => $station,
-                'truck_id' => $truck->id,
-                'type'       => $type,
-                'date_scan'  => $now,
-                'time_scan'  => $now,
+
+            /*** OLD */
+            // $data[] = [
+            //     'location' => $location,
+            //     'location_code' => $code,
+            //     'station' => $station,
+            //     'truck_id' => $truck->id,
+            //     'type'       => $type,
+            //     'date_scan'  => $now,
+            //     'time_scan'  => $now,
+            // ];
+            // $responseData[] = [
+            //     'rfid' => $truck->rfid,
+            //     'plate_no' => $truck->plate_no,
+            //     'vehicle_id' => $truck->vehicle_id,
+            // ];
+            /****/
+
+            /** NEWER VERSION FOR EASY DASHBOARD **/
+            if ($station !== 'Exit') {
+                $data[] = [
+                    'location' => $location,
+                    'location_code' => $code,
+                    'station' => $station,
+                    'truck_id' => $truck->id,
+                    'type'       => $type,
+                    'date_scan'  => $now,
+                    'time_scan'  => $now,
+                ];
+                $responseData[] = [
+                    'rfid' => $truck->rfid,
+                    'plate_no' => $truck->plate_no,
+                    'vehicle_id' => $truck->vehicle_id,
+                ];
+            }
+
+            if (
+                !$truck->latestHistory 
+                || $truck->latestHistory->out_date_scan 
+                || $truck->latestHistory->station == 'Exit'
+                || $truck->latestHistory->location_code != $code
+            ) continue;
+
+            $historyRepository->updateOutById($truck->latestHistory->id, $now, $now, $station);
+            /*************/
+        }
+
+        Cache::put("saved:$location-$code-$station", true, now()->addSeconds(10));
+        $this->repo->insert($data);
+        // PowerBIService::sendData($dataForPowerBI);
+
+        return $responseData;
+    }
+
+    function storeFromReader($inAntennas, $location, $code, $station, $req, TruckRepository $truckRepo, HistoryRepository $historyRepository)
+    {
+        Cache::put("read:$location-$code-$station", true, now()->addSeconds(10));
+
+        // info($req->all()); return;
+
+        $in  = [];
+        $out = [];
+
+        $RFID_START_VALUE = strtolower(env("RFID_START_VALUE", "c0ca"));
+        $READER_SAVE_INTERVAL = (int) env("READER_SAVE_INTERVAL");
+
+        foreach ($req as $c) {
+            $rfid = strtolower(trim($c['data']['idHex']));
+
+            if (!str_starts_with($rfid, $RFID_START_VALUE)) continue;
+
+            $cacheKey = "rfid:$rfid";
+            if (Cache::has($cacheKey)) continue;
+
+            Cache::put($cacheKey, true, now()->addMinutes($READER_SAVE_INTERVAL));
+            
+            if (in_array($c['data']['antenna'], $inAntennas)) {
+                $in[] = $rfid;
+            } else {
+                $out[] = $rfid;
+            }
+        }
+
+        $data = [];
+        $dataForPowerBI = [];
+
+        $this->validateRfidAndAddToInsert(
+            $location, 
+            $code, 
+            $station, 
+            $data, 
+            $dataForPowerBI, 
+            $in, 
+            'in', 
+            $truckRepo,
+            $historyRepository
+        );
+        $this->validateRfidAndAddToInsert(
+            $location, 
+            $code, 
+            $station, 
+            $data, 
+            $dataForPowerBI, 
+            $out, 
+            'out', 
+            $truckRepo,
+            $historyRepository
+        );
+
+        if (empty($data)) return;
+
+        Cache::put("saved:$location-$code-$station", true, now()->addSeconds(10));
+        $this->repo->insert($data);
+        // PowerBIService::sendData($dataForPowerBI);
+    }
+    
+    function storeFromReaderBySerial(
+        $serial, 
+        $req, 
+        TruckRepository $truckRepo, 
+        ReaderRepository $readerRepo, 
+        AntennaRepository $antennaRepo, 
+        HistoryRepository $historyRepository
+    ) {
+        $reader = $readerRepo->findBySerialNo($serial);
+        if (!$reader) return;
+        
+        Cache::put("read:" . $reader->arduino_id, true, now()->addSeconds(10));
+
+        $antennas = $antennaRepo->getByReader($reader->id);
+        if (!$antennas || $antennas->isEmpty()) return;
+
+        $antennaIndex = [];
+        foreach ($antennas->toArray() as $a)
+            $antennaIndex[$a["port"]] = $a;
+
+        $RFID_START_VALUE = strtolower(env('RFID_START_VALUE', 'c0ca'));
+        $READER_SAVE_INTERVAL = (int) env('READER_SAVE_INTERVAL');
+
+        $rfidsByPort = [];
+        $rfids = [];
+        foreach ($req as $c) {
+
+            $rfid = strtolower(trim($c['data']['idHex'] ?? ''));
+            if ($rfid === '' || !str_starts_with($rfid, $RFID_START_VALUE)) continue;
+
+            if (in_array($rfid, $rfids)) continue;
+            $rfids[] = $rfid;
+
+            // $cacheKey = "rfid:$rfid";
+            // if (Cache::has($cacheKey)) continue;
+
+            // Cache::put($cacheKey, true, now()->addMinutes($READER_SAVE_INTERVAL));
+
+            $port = $c['data']['antenna'] ?? null;
+            if ($port === null || !array_key_exists($port, $antennaIndex)) continue;
+
+            $rfidsByPort[$port][] = $rfid;
+        }
+        if (!$rfidsByPort) return;
+        
+        $now = now();
+        $date = $now->format('Y-m-d');
+        $time = $now->format('h:i:s A');
+
+        $insertData = [];
+        $powerBIData = [];
+
+        foreach ($rfidsByPort as $port => $rfidValues) {
+            if (!isset($antennaIndex[$port])) continue;
+
+            $antenna = $antennaIndex[$port];
+            
+            $trucks = $truckRepo->getWhereInRfidAndDoesntExistsInLast(
+                'in',
+                $reader->location_code,
+                $antenna["station"],
+                $rfidValues
+            );
+            if ($trucks->isEmpty()) continue;
+
+            foreach ($trucks as $truck) {
+                $powerBIData[] = [
+                    "Vehicle ID" => (int) $truck->vehicle_id,
+                    "Plate Number" => $truck->plate_no,
+                    "Variable Capacity" => $truck->capacity,
+                    "Service Agent" => $truck->agent,
+                    "Transport Planning Point" => (int)$truck->location_code,
+                    "Truck Source Location" => $truck->location,
+                    "Service Provider" => $truck->provider,
+                    "Date" => $date,
+                    "Time" => $time,
+                    "Type" => $antenna["type"],
+                    "RFID Location" => $reader->location_code,
+                    "RFID Location Name" => $reader->location,
+                    "Station" => $antenna["station"],
+                ];
+
+                if ($antenna["station"] !== 'Exit') {
+                    $insertData[] = [
+                        'location'       => $reader->location,
+                        'location_code'  => $reader->location_code,
+                        'station'        => $antenna["station"],
+                        'truck_id'       => $truck->id,
+                        'type'           => 'in',
+                        'date_scan'      => $now,
+                        'time_scan'      => $now,
+                    ];
+                }
+
+                if (
+                    !$truck->latestHistory 
+                    || $truck->latestHistory->out_date_scan 
+                    || $truck->latestHistory->station == 'Exit'
+                    || $truck->latestHistory->location_code != $reader->location_code
+                ) continue;
+
+                $historyRepository->updateOutById($truck->latestHistory->id, $now, $now, $antenna["station"]);
+            }
+        }
+
+        if (!$powerBIData) return;
+
+        Cache::put("saved:" . $reader->arduino_id, true, now()->addSeconds(10));
+
+        $this->repo->insert($insertData);
+
+        // PowerBIService::sendData($powerBIData);
+    }
+
+
+    private function validateRfidAndAddToInsert(
+        string $location, 
+        string $code, 
+        string $station, 
+        array &$data, 
+        array &$dataForPowerBI, 
+        array $rfids, 
+        string $type, 
+        TruckRepository $truckRepo,
+        HistoryRepository $historyRepository
+    ): void {
+        if (empty($rfids)) return;
+        
+        $trucks = $truckRepo->getWhereInRfidAndDoesntExistsInLast($type, $code, $station, $rfids);
+        // $trucks = $truckRepo->getWhereInRfid($rfids);
+
+        $loccode = (int) $code;
+        $date = date('Y-m-d');
+        $time = date('h:i:s A');
+        $now  = now();
+
+        foreach ($trucks as $truck) {
+            $dataForPowerBI[] = [
+                "Vehicle ID" => (int)$truck->vehicle_id,
+                "Plate Number" =>  $truck->plate_no,
+                "Variable Capacity" =>  $truck->capacity,
+                "Service Agent" => $truck->agent,
+                "Transport Planning Point" => (int)$truck->location_code,
+                "Truck Source Location"  =>  $truck->location,
+                "Service Provider" =>  $truck->provider,
+                "Date" =>  $date,
+                "Time" =>  $time,
+                "Type" => $type,
+                "RFID Location" => $loccode,
+                "RFID Location Name" =>  $location,
+                "Station" => $station
             ];
+            
+            /***  OLD  ***/
+            // $data[] = [
+            //     'location' => $location,
+            //     'location_code' => $code,
+            //     'station' => $station,
+            //     'truck_id' => $truck->id,
+            //     'type'       => $type,
+            //     'date_scan'  => $now,
+            //     'time_scan'  => $now,
+            // ];
+            /*************/
+            
+            /** NEWER VERSION FOR EASY DASHBOARD **/
+            if ($station !== 'Exit') {
+                $data[] = [
+                    'location' => $location,
+                    'location_code' => $code,
+                    'station' => $station,
+                    'truck_id' => $truck->id,
+                    'type'       => $type,
+                    'date_scan'  => $now,
+                    'time_scan'  => $now,
+                ];
+            }
+
+            if (
+                !$truck->latestHistory 
+                || $truck->latestHistory->out_date_scan 
+                || $truck->latestHistory->station == 'Exit'
+                || $truck->latestHistory->location_code != $code
+            ) continue;
+
+            $historyRepository->updateOutById($truck->latestHistory->id, $now, $now, $station);
+            /*************/
         }
     }
 

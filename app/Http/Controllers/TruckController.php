@@ -7,15 +7,16 @@ use App\Http\Requests\Truck\TruckRequest;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
-class TruckController extends Controller
+class TruckController
 {
     function __construct(private TruckService $truckService)
     {
-        $this->truckService = $truckService;
     }
 
     function index() {
-        return inertia('Truck/Index');
+        return inertia('Truck/Index', [
+            'LOCATIONS' => config('locations')
+        ]);
     }
 
     function all(Request $req):Response {
@@ -44,5 +45,10 @@ class TruckController extends Controller
     function delete($id) :Response {
         $this->truckService->delete($id);
         return response()->noContent();
+    }
+
+    public function export(Request $req)
+    {
+        return $this->truckService->export($req);
     }
 }

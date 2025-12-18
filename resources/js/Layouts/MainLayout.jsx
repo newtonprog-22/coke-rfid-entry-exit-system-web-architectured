@@ -35,6 +35,14 @@ export default function MainLayout({ children }) {
                 </h1> */}
 
                 <ul className="mx-4 mt-[3rem]">
+                    <a
+                        target="_blank"
+                        href={route("dashboard")}
+                        className={`py-1 flex text-left mt-2 cursor-pointer hover:bg-red-600 rounded-md px-4`}
+                    >
+                        Dashboard
+                    </a>
+
                     {auth.user.role === "Admin" && (
                         <SidebarItem label="Users" href={route("user.index")} />
                     )}
@@ -42,11 +50,13 @@ export default function MainLayout({ children }) {
                         label="Branches"
                         href={route("branch.index")}
                     /> */}
+                    <SidebarItem label="Readers" href={route("reader.index")} />
                     <SidebarItem label="Trucks" href={route("truck.index")} />
                     <SidebarItem
                         label="Histories"
                         href={route("history.index")}
                     />
+                    <SidebarItem label="Profile" href={route("profile.edit")} />
                     <Link
                         method="post"
                         href={route("logout")}

@@ -5,7 +5,7 @@ import MainLayout from "@/Layouts/MainLayout";
 import axios from "axios";
 import React, { useEffect, useState } from "react";
 
-export default function Index() {
+export default function Index({ LOCATIONS }) {
     const [trucks, setTrucks] = useState([]);
     const [search, setSearch] = useState("");
     const [id, setId] = useState(null);
@@ -26,9 +26,7 @@ export default function Index() {
     const { page, size, setTotalAndTotalPage, setPage, renderPagination } =
         usePagination({ className: "mt-4" });
 
-    useEffect(() => {
-        refresh();
-    }, []);
+    useEffect(() => refresh(), [page, size]);
 
     const setData = (key, value) => {
         setD((prev) => {
@@ -60,6 +58,7 @@ export default function Index() {
     const onSearchKeyUp = (e) => {
         if (e.key !== "Enter") return;
 
+        setPage(0);
         refresh();
     };
 
@@ -153,6 +152,26 @@ export default function Index() {
             });
     };
 
+    const onLocationChange = (location) => {
+        setData("location", location);
+        for (let loc of LOCATIONS) {
+            if (loc.name === location) {
+                setData("location_code", loc.code);
+                break;
+            }
+        }
+    };
+
+    const onExport = () => {
+        let params = {
+            page_size: size,
+            page: page + 1,
+        };
+        if (search.trim() != "") params["search"] = search.trim();
+
+        document.location.href = route("truck.export", params);
+    };
+
     return (
         <MainLayout>
             <input
@@ -175,12 +194,21 @@ export default function Index() {
                         className="w-full min-w-[120px] shadow-sm shadow-white/50 bg-[#1c1f22] rounded-md max-w-[500px]"
                     />
 
-                    <button
-                        onClick={onUpload}
-                        className="px-4 py-1 bg-teal-700 text-white hover:bg-teal-600 rounded-md"
-                    >
-                        Upload
-                    </button>
+                    <div className="flex gap-2">
+                        <button
+                            onClick={onUpload}
+                            className="px-4 py-1 bg-teal-700 text-white hover:bg-teal-600 rounded-md"
+                        >
+                            Upload
+                        </button>
+
+                        <button
+                            onClick={onExport}
+                            className="px-4 py-1 bg-lime-700 text-white hover:bg-lime-600 rounded-md"
+                        >
+                            Export
+                        </button>
+                    </div>
                 </div>
 
                 <div className="shadow-lg overflow-auto shadow-white/50 border rounded-lg mt-4 border-[#1c1f22]">
@@ -326,29 +354,33 @@ export default function Index() {
                 </div>
 
                 <div className="mt-2">
-                    <label className="w-full">Location Code</label>
-                    <input
-                        type="text"
+                    <label className="w-full">Location</label>
+                    <select
+                        value={data.location}
+                        onChange={(e) => onLocationChange(e.target.value)}
                         className="w-full rounded-md bg-[#1c1f22]"
-                        value={data.location_code}
-                        placeholder="Enter location_code"
-                        onChange={(e) =>
-                            setData("location_code", e.target.value)
-                        }
-                    />
-                    <FieldError errors={errors} name="location_code" />
+                    >
+                        <option value="" disabled>
+                            Select Location
+                        </option>
+                        {LOCATIONS.map((loc) => (
+                            <option key={loc.code} value={loc.name}>
+                                {loc.name}
+                            </option>
+                        ))}
+                    </select>
+                    <FieldError errors={errors} name="location" />
                 </div>
 
                 <div className="mt-2">
-                    <label className="w-full">Location</label>
+                    <label className="w-full">Location Code</label>
                     <input
                         type="text"
-                        className="w-full rounded-md bg-[#1c1f22]"
-                        value={data.location}
-                        placeholder="Enter location"
-                        onChange={(e) => setData("location", e.target.value)}
+                        disabled
+                        className="w-full rounded-md bg-[#2e3235]"
+                        value={data.location_code}
+                        placeholder="Location Code"
                     />
-                    <FieldError errors={errors} name="location" />
                 </div>
 
                 <div className="mt-2">

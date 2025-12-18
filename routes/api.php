@@ -11,7 +11,10 @@ Route::get('/user', function (Request $request) {
 })->middleware('auth:sanctum');
 
 Route::middleware(ApiKeyMiddleware::class)->group(function () {
+    Route::post('/history/store-from-android-reader/{location}/{code}/{station}/{type}', [HistoryController::class, 'storeFromAndroidReader']);
     Route::post('/history/store-from-reader/{location}/{code}/{station}', [HistoryController::class, 'storeFromReader']);
+    Route::post('/history/store-from-reader-serial/{serial}', [HistoryController::class, 'storeFromReaderBySerial']);
     Route::post('truck/create', [TruckController::class, 'create'])->name('truck.create');
     Route::get('/history/status/{location}/{code}/{station}', [HistoryController::class, 'getStatus']);
+    Route::get('/history/status-by-id/{arduinoId}', [HistoryController::class, 'getStatusById']);
 });

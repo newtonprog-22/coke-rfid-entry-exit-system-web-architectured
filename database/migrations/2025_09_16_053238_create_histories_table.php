@@ -18,10 +18,13 @@ return new class extends Migration
                 ->onDelete("CASCADE");
             $table->date('date_scan');
             $table->time('time_scan');
+            $table->date('out_date_scan')->nullable();
+            $table->time('out_time_scan')->nullable();
             $table->string('type');
             $table->string('location_code');
             $table->string('location');
             $table->string('station');
+            $table->string('current_station')->nullable();
             $table->timestamps();
         });
     }

@@ -4,7 +4,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 
-return Application::configure(basePath: dirname(__DIR__))
+$app = Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
         api: __DIR__.'/../routes/api.php',
@@ -18,19 +18,6 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        // $exceptions->renderable(function (Throwable $e, $request) {
-        //     if (!$request->expectsJson()) return;
-
-        //     if ($e instanceof ModelNotFoundException || $e instanceof NotFoundHttpException) {
-        //         return response()->json([
-        //             'success' => false,
-        //             'message' => 'Resource not found.',
-        //         ], 404);
-        //     }
-
-        //     return response()->json([
-        //         'success' => false,
-        //         'message' => $e->getMessage() ?: 'An unexpected error occurred.',
-        //     ], 500);
-        // });
     })->create();
+// $app->usePublicPath(dirname(__DIR__) . '/public_html');
+return $app;

@@ -1,15 +1,16 @@
 import FieldError from "@/Components/FieldError";
 import Modal from "@/Components/Modal";
+import ResetPassword from "@/Components/ResetPassword";
 import usePagination from "@/Components/usePagination";
 import MainLayout from "@/Layouts/MainLayout";
-import { useForm } from "@inertiajs/react";
 import axios from "axios";
 import React, { useEffect, useState } from "react";
 
-export default function Index({ auth }) {
+export default function Index({ LOCATIONS }) {
     const [users, setUsers] = useState([]);
     const [search, setSearch] = useState("");
     const [showModal, setShowModal] = useState(false);
+    const [showResetPasswordModal, setShowResetPasswordModal] = useState(false);
     const [showDeleteModal, setShowDeleteModal] = useState(false);
     const [id, setId] = useState(null);
     const [errors, setErrors] = useState({});
@@ -101,8 +102,8 @@ export default function Index({ auth }) {
         setShowModal(true);
     };
 
-    const onDelete = (row) => {
-        setId(row.id);
+    const onDelete = (id) => {
+        setId(id);
         setShowDeleteModal(true);
     };
 
@@ -121,6 +122,16 @@ export default function Index({ auth }) {
             .catch((e) => {
                 console.log(e);
             });
+    };
+
+    const onShowResetPassword = (userId) => {
+        setId(userId);
+        setShowResetPasswordModal(true);
+    };
+
+    const onCloseResetPassword = () => {
+        setId(null);
+        setShowResetPasswordModal(false);
     };
 
     return (
@@ -165,8 +176,39 @@ export default function Index({ auth }) {
                                     <td>{user.branch}</td>
                                     <td>
                                         <button
+                                            onClick={() =>
+                                                onShowResetPassword(user.id)
+                                            }
+                                            className="px-4 py-1 bg-orange-700 text-white hover:bg-orange-600 rounded-md"
+                                        >
+                                            <svg
+                                                xmlns="http://www.w3.org/2000/svg"
+                                                width="18"
+                                                height="18"
+                                                viewBox="0 0 24 24"
+                                                fill="none"
+                                                stroke="currentColor"
+                                                strokeWidth="1.8"
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                            >
+                                                <title>Change Password</title>
+                                                <rect
+                                                    x="6"
+                                                    y="11"
+                                                    width="12"
+                                                    height="10"
+                                                    rx="2"
+                                                    ry="2"
+                                                />
+                                                <path d="M9 11V8a3 3 0 1 1 6 0v3" />
+                                                <path d="M3 6h6l-2-2" />
+                                                <path d="M21 6h-6l2 2" />
+                                            </svg>
+                                        </button>
+                                        <button
                                             onClick={() => onEdit(user)}
-                                            className="px-4 py-1 bg-lime-700 text-white hover:bg-lime-600 rounded-md"
+                                            className="px-4 ml-2 py-1 bg-lime-700 text-white hover:bg-lime-600 rounded-md"
                                         >
                                             <svg
                                                 width="18"
@@ -180,24 +222,22 @@ export default function Index({ auth }) {
                                                 <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1.003 1.003 0 0 0 0-1.42l-2.34-2.34a1.003 1.003 0 0 0-1.42 0l-1.83 1.83 3.75 3.75 1.84-1.82z" />
                                             </svg>
                                         </button>
-                                        {auth.user?.id !== user.id && (
-                                            <button
-                                                onClick={() => onDelete(user)}
-                                                className="px-4 py-1 ml-2 bg-red-700 text-white hover:bg-red-600 rounded-md"
+                                        <button
+                                            onClick={() => onDelete(user.id)}
+                                            className="px-4 py-1 ml-2 bg-red-700 text-white hover:bg-red-600 rounded-md"
+                                        >
+                                            <svg
+                                                width="18"
+                                                height="18"
+                                                viewBox="0 0 20 20"
+                                                fill="currentColor"
+                                                xmlns="http://www.w3.org/2000/svg"
+                                                aria-hidden="true"
                                             >
-                                                <svg
-                                                    width="18"
-                                                    height="18"
-                                                    viewBox="0 0 20 20"
-                                                    fill="currentColor"
-                                                    xmlns="http://www.w3.org/2000/svg"
-                                                    aria-hidden="true"
-                                                >
-                                                    <title>Delete</title>
-                                                    <path d="M6 8h1v8H6V8zm3 0h1v8H9V8zm3 0h1v8h-1V8zM4 5V4h3l1-1h4l1 1h3v1H4zm1 2h10l-1 11H6L5 7z" />
-                                                </svg>
-                                            </button>
-                                        )}
+                                                <title>Delete</title>
+                                                <path d="M6 8h1v8H6V8zm3 0h1v8H9V8zm3 0h1v8h-1V8zM4 5V4h3l1-1h4l1 1h3v1H4zm1 2h10l-1 11H6L5 7z" />
+                                            </svg>
+                                        </button>
                                     </td>
                                 </tr>
                             ))}
@@ -234,36 +274,37 @@ export default function Index({ auth }) {
                         <FieldError errors={errors} name="email" />
                     </div>
 
-                    {(!id || id != auth.user.id) && (
-                        <div className="mt-2">
-                            <label className="w-full">Role</label>
-                            <select
-                                value={data.role}
-                                onChange={(e) =>
-                                    setData("role", e.target.value)
-                                }
-                                className="w-full rounded-md bg-[#1c1f22]"
-                            >
-                                <option value="Branch Admin">
-                                    Branch Admin
-                                </option>
-                                <option value="Admin">Admin</option>
-                            </select>
-                        </div>
-                    )}
+                    <div className="mt-2">
+                        <label className="w-full">Role</label>
+                        <select
+                            value={data.role}
+                            onChange={(e) => setData("role", e.target.value)}
+                            className="w-full rounded-md bg-[#1c1f22]"
+                        >
+                            <option value="Branch Admin">Branch Admin</option>
+                            <option value="Admin">Admin</option>
+                        </select>
+                    </div>
 
                     {data.role !== "Admin" && (
                         <div className="mt-2">
                             <label className="w-full">Branch</label>
-                            <input
-                                type="text"
-                                className="w-full rounded-md bg-[#1c1f22]"
+                            <select
                                 value={data.branch}
-                                placeholder="Enter branch"
                                 onChange={(e) =>
                                     setData("branch", e.target.value)
                                 }
-                            />
+                                className="w-full rounded-md bg-[#1c1f22]"
+                            >
+                                <option value="" disabled>
+                                    Select Branch
+                                </option>
+                                {LOCATIONS.map((loc) => (
+                                    <option key={loc.code} value={loc.name}>
+                                        {loc.name}
+                                    </option>
+                                ))}
+                            </select>
                             <FieldError errors={errors} name="branch" />
                         </div>
                     )}
@@ -345,6 +386,11 @@ export default function Index({ auth }) {
                         </button>
                     </div>
                 </Modal>
+                <ResetPassword
+                    show={showResetPasswordModal}
+                    userId={id}
+                    onClose={onCloseResetPassword}
+                />
             </div>
         </MainLayout>
     );

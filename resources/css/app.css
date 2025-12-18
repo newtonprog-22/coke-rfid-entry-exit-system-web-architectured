@@ -68,17 +68,6 @@ td {
     padding-right: 15px;
 }
 
-/* .hide-container-sidebar {
-    grid-template-columns: 0px 1fr;
-}
-
-.hide-mobile-container-sidebar {
-    grid-template-columns: 1fr;
-    grid-template-areas:
-        "navbar"
-        "content";
-} */
-
 .show-sidebar {
     transform: translateX(0);
 }
@@ -86,10 +75,6 @@ td {
 .shrink-sidebar {
     grid-template-columns: 0px 1fr;
 }
-/* 
-.hide-desktop-container-sidebar {
-    grid-template-columns: 0px 1fr;
-} */
 
 .mobile-main-blur {
     background-color: rgb(0, 0, 0, 0.7);
@@ -99,4 +84,19 @@ td {
     top: 0px;
     bottom: 0px;
     left: 0px;
+}
+
+#dashboard-table td {
+    padding-right: 5px;
+    padding-left: 5px;
+    text-align: start;
+}
+#dashboard-table th {
+    padding-top: 3px;
+    padding-bottom: 3px;
+    align-content: start;
+    padding-right: 5px;
+    padding-left: 5px;
+    border-right-width: 1px;
+    border-right-color: rgb(78, 78, 78);
 }

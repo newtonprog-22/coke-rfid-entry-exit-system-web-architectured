@@ -8,7 +8,6 @@ use App\Models\User;
 class EloquentUserRepository implements UserRepository {
 
     public function __construct(private User $model) {
-        $this->model = $model;
     }
 
     public function all($req) {
@@ -23,6 +22,7 @@ class EloquentUserRepository implements UserRepository {
                     ->orWhere('branch', 'like', $search)
                     ->orWhere('email', 'like', $search);
             })
+            ->where('id', '!=', auth()->user()?->id)
             ->paginate($req['page_size'] ?? 10);
     }
 
@@ -35,13 +35,19 @@ class EloquentUserRepository implements UserRepository {
     }
 
     public function update($id, array $data) {
-        $branch = $this->find($id);
-        $branch->update($data);
-        return $branch;
+        $user = $this->find($id);
+        $user->update($data);
+        return $user;
+    }
+
+    public function updatePassword($id, $password)
+    {
+        $user = $this->find($id);
+        $user->update(['password' => $password]);
     }
 
     public function delete($id) {
-        $branch = $this->find($id);
-        return $branch->delete();
+        $user = $this->find($id);
+        return $user->delete();
     }
 }

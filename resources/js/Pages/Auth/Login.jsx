@@ -34,14 +34,13 @@ export default function Login({ status, canResetPassword, logo }) {
                     <div>
                         <InputLabel htmlFor="email" value="Email" />
 
-                        <TextInput
+                        <input
+                            className="rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 mt-1 block w-full"
                             id="email"
                             type="email"
                             name="email"
                             value={data.email}
-                            className="mt-1 block w-full"
                             autoComplete="username"
-                            isFocused={true}
                             onChange={(e) => setData("email", e.target.value)}
                         />
 
@@ -51,12 +50,12 @@ export default function Login({ status, canResetPassword, logo }) {
                     <div className="mt-4">
                         <InputLabel htmlFor="password" value="Password" />
 
-                        <TextInput
+                        <input
+                            className="rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 mt-1 block w-full"
                             id="password"
                             type="password"
                             name="password"
                             value={data.password}
-                            className="mt-1 block w-full"
                             autoComplete="current-password"
                             onChange={(e) =>
                                 setData("password", e.target.value)
@@ -85,14 +84,14 @@ export default function Login({ status, canResetPassword, logo }) {
                     </div> */}
 
                     <div className="mt-4 flex items-center justify-end">
-                        {canResetPassword && (
+                        {/* {canResetPassword && (
                             <Link
                                 href={route("password.request")}
                                 className="rounded-md text-sm text-gray-600 underline hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
                             >
                                 Forgot your password?
                             </Link>
-                        )}
+                        )} */}
 
                         <PrimaryButton className="ms-4" disabled={processing}>
                             Log in

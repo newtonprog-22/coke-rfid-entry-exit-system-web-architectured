@@ -7,5 +7,6 @@ interface UserRepository {
     function find($id);
     function create(array $data);
     function update($id, array $data);
+    function updatePassword($id, $password);
     function delete($id);
 }
